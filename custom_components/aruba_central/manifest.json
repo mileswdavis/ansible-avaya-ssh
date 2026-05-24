@@ -1,0 +1,13 @@
+{
+  "domain": "aruba_central",
+  "name": "Aruba Central (New)",
+  "version": "0.1.0",
+  "iot_class": "cloud_polling",
+  "config_flow": true,
+  "requirements": [],
+  "dependencies": [],
+  "codeowners": [],
+  "documentation": "https://github.com/mileswdavis/ansible-avaya-ssh",
+  "issue_tracker": "https://github.com/mileswdavis/ansible-avaya-ssh/issues",
+  "loggers": ["custom_components.aruba_central"]
+}

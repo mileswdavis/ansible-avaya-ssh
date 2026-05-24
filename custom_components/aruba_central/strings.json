@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aruba Central (New) — Credentials",
+        "description": "Enter your Aruba Central API gateway URL and OAuth2 client credentials. You can create an API client in Central under Account Home → API Gateway → My Apps & Tokens.",
+        "data": {
+          "base_url": "API Gateway Base URL",
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      },
+      "site": {
+        "title": "Select Site",
+        "description": "Choose the Aruba Central site to monitor, or select 'All sites'.",
+        "data": {
+          "site": "Site"
+        }
+      },
+      "features": {
+        "title": "Enable Features",
+        "description": "Select which data to monitor.",
+        "data": {
+          "monitor_devices": "Monitor devices (APs & switches)",
+          "monitor_clients": "Monitor connected clients"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid Client ID or Client Secret.",
+      "cannot_connect": "Cannot connect to Aruba Central. Check the base URL.",
+      "no_feature_selected": "At least one feature must be enabled.",
+      "unknown": "Unexpected error. Check Home Assistant logs."
+    },
+    "abort": {
+      "already_configured": "This Aruba Central site is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aruba Central — Filters",
+        "data": {
+          "device_filter": "Device name filter (leave blank for all)",
+          "client_filter": "Client name/MAC filter (leave blank for all)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": { "name": "Status" },
+      "cpu_utilization": { "name": "CPU Utilization" },
+      "mem_utilization": { "name": "Memory Utilization" },
+      "uplink_bps": { "name": "Uplink Rate" },
+      "num_clients": { "name": "Connected Clients" }
+    },
+    "button": {
+      "reboot": { "name": "Reboot" }
+    }
+  }
+}
