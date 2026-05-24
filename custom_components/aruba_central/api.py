@@ -13,9 +13,16 @@ from .const import (
     API_APS_PATH,
     API_CLIENTS_PATH,
     API_DEVICE_ACTION_PATH,
+    API_FIRMWARE_UPGRADE_PATH,
+    API_FIRMWARE_VERSIONS_PATH,
+    API_NOTIFICATIONS_PATH,
+    API_RAPIDS_INTERFERING_PATH,
+    API_RAPIDS_ROGUES_PATH,
     API_SITES_PATH,
     API_SWITCHES_PATH,
     API_TOKEN_PATH,
+    API_WLAN_PATH,
+    API_WLANS_PATH,
     TOKEN_EXPIRY_BUFFER,
 )
 
@@ -184,3 +191,67 @@ class ArubaCentralApiClient:
         """Verify credentials and connectivity; raises ArubaCentralAuthError on failure."""
         await self._fetch_token()
         return True
+
+    # ------------------------------------------------------------------
+    # Alerts / notifications
+    # ------------------------------------------------------------------
+
+    async def get_notifications(
+        self,
+        ack: bool | None = None,
+        severity: str | None = None,
+        limit: int = 500,
+    ) -> list[dict]:
+        params: dict[str, Any] = {"limit": limit}
+        if ack is not None:
+            params["ack"] = str(ack).lower()
+        if severity:
+            params["severity"] = severity
+        data = await self._get(API_NOTIFICATIONS_PATH, params)
+        return data.get("notifications") or []
+
+    # ------------------------------------------------------------------
+    # RAPIDS (Rogue AP detection)
+    # ------------------------------------------------------------------
+
+    async def get_rapids_rogues(self) -> dict:
+        """Returns counts of rogue and suspected-rogue APs."""
+        data = await self._get(API_RAPIDS_ROGUES_PATH, {"limit": 1000})
+        return data
+
+    async def get_rapids_interfering(self) -> dict:
+        """Returns list of interfering APs."""
+        data = await self._get(API_RAPIDS_INTERFERING_PATH, {"limit": 1000})
+        return data
+
+    # ------------------------------------------------------------------
+    # WLAN / SSID management
+    # ------------------------------------------------------------------
+
+    async def get_wlans(self, group_name: str) -> list[dict]:
+        path = API_WLANS_PATH.format(group_name=group_name)
+        data = await self._get(path)
+        return data.get("wlans") or []
+
+    async def set_wlan_state(self, group_name: str, wlan_name: str, enabled: bool) -> dict:
+        path = API_WLAN_PATH.format(group_name=group_name, wlan_name=wlan_name)
+        # Aruba Central uses `disable: true` to disable an SSID in the WLAN body.
+        # Verify field name against your Central version if behaviour is unexpected.
+        return await self._post(path, {"disable": not enabled})
+
+    # ------------------------------------------------------------------
+    # Firmware
+    # ------------------------------------------------------------------
+
+    async def get_firmware_versions(self, device_type: str) -> list[dict]:
+        """Returns available firmware versions for a given device type."""
+        data = await self._get(
+            API_FIRMWARE_VERSIONS_PATH, {"device_type": device_type}
+        )
+        return data.get("firmware") or []
+
+    async def upgrade_firmware(self, serial: str, firmware_version: str) -> dict:
+        return await self._post(
+            API_FIRMWARE_UPGRADE_PATH,
+            {"serial": serial, "firmware_version": firmware_version},
+        )

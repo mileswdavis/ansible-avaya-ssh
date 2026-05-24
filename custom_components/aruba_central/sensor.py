@@ -19,8 +19,18 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, STATUS_UP
-from .coordinator import ArubaCentralDeviceCoordinator
+from .const import (
+    ALERT_SEVERITY_CRITICAL,
+    ALERT_SEVERITY_MAJOR,
+    ALERT_SEVERITY_MINOR,
+    ALERT_SEVERITY_WARNING,
+    DOMAIN,
+)
+from .coordinator import (
+    ArubaCentralAlertCoordinator,
+    ArubaCentralDeviceCoordinator,
+    ArubaCentralRapidsCoordinator,
+)
 from .models import ArubaCentralDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,25 +93,51 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     core = hass.data[DOMAIN][entry.entry_id]
-    coordinator: ArubaCentralDeviceCoordinator | None = core.device_coordinator
-    if coordinator is None:
-        return
+    entities: list = []
 
-    tracked: set[str] = set()
+    # --- Device sensors ---
+    device_coordinator: ArubaCentralDeviceCoordinator | None = core.device_coordinator
+    if device_coordinator is not None:
+        tracked: set[str] = set()
 
-    @callback
-    def _discover() -> None:
-        new_entities = []
-        for serial, device in coordinator.data.items():
-            if serial not in tracked:
-                tracked.add(serial)
-                for desc in DEVICE_SENSORS:
-                    new_entities.append(ArubaCentralSensor(coordinator, serial, desc))
-        if new_entities:
-            async_add_entities(new_entities)
+        @callback
+        def _discover_devices() -> None:
+            new_entities = []
+            for serial in device_coordinator.data:
+                if serial not in tracked:
+                    tracked.add(serial)
+                    for desc in DEVICE_SENSORS:
+                        new_entities.append(
+                            ArubaCentralSensor(device_coordinator, serial, desc)
+                        )
+            if new_entities:
+                async_add_entities(new_entities)
 
-    _discover()
-    coordinator.async_add_listener(_discover)
+        _discover_devices()
+        device_coordinator.async_add_listener(_discover_devices)
+
+    # --- RAPIDS sensors (Aruba-specific: rogue/interfering AP counts) ---
+    rapids_coordinator: ArubaCentralRapidsCoordinator | None = core.rapids_coordinator
+    if rapids_coordinator is not None:
+        entities += [
+            ArubaCentralRapidsSensor(rapids_coordinator, "rogues", "mdi:shield-alert"),
+            ArubaCentralRapidsSensor(rapids_coordinator, "suspected_rogues", "mdi:shield-half-full"),
+            ArubaCentralRapidsSensor(rapids_coordinator, "interfering", "mdi:wifi-alert"),
+        ]
+
+    # --- Alert count sensors ---
+    alert_coordinator: ArubaCentralAlertCoordinator | None = core.alert_coordinator
+    if alert_coordinator is not None:
+        for severity in (
+            ALERT_SEVERITY_CRITICAL,
+            ALERT_SEVERITY_MAJOR,
+            ALERT_SEVERITY_MINOR,
+            ALERT_SEVERITY_WARNING,
+        ):
+            entities.append(ArubaCentralAlertSensor(alert_coordinator, severity))
+
+    if entities:
+        async_add_entities(entities)
 
 
 class ArubaCentralSensor(CoordinatorEntity[ArubaCentralDeviceCoordinator], SensorEntity):
@@ -160,3 +196,80 @@ class ArubaCentralSensor(CoordinatorEntity[ArubaCentralDeviceCoordinator], Senso
             "device_type": d.device_type,
             "labels": d.labels,
         }
+
+
+class ArubaCentralRapidsSensor(CoordinatorEntity[ArubaCentralRapidsCoordinator], SensorEntity):
+    """Count of rogue, suspected-rogue, or interfering APs detected by RAPIDS.
+
+    Aruba-specific: RAPIDS (Rogue AP Identification and Detection System)
+    has no equivalent in the UniFi Network API.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "APs"
+
+    def __init__(
+        self,
+        coordinator: ArubaCentralRapidsCoordinator,
+        key: str,
+        icon: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_unique_id = f"aruba_central_rapids_{key}"
+        self._attr_icon = icon
+        self._attr_translation_key = f"rapids_{key}"
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.data.get(self._key, 0)
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, "aruba_central_security")},
+            name="Aruba Central Security",
+            manufacturer="HPE Aruba Networking",
+        )
+
+
+class ArubaCentralAlertSensor(CoordinatorEntity[ArubaCentralAlertCoordinator], SensorEntity):
+    """Count of unacknowledged alerts at a given severity level."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "alerts"
+    _attr_icon = "mdi:bell-alert"
+
+    _SEVERITY_ICONS = {
+        "Critical": "mdi:bell-cancel",
+        "Major": "mdi:bell-alert",
+        "Minor": "mdi:bell-ring",
+        "Warning": "mdi:bell-outline",
+    }
+
+    def __init__(
+        self,
+        coordinator: ArubaCentralAlertCoordinator,
+        severity: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._severity = severity
+        self._attr_unique_id = f"aruba_central_alert_{severity.lower()}"
+        self._attr_icon = self._SEVERITY_ICONS.get(severity, "mdi:bell")
+        self._attr_translation_key = f"alert_{severity.lower()}"
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.data.get(self._severity, 0)
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, "aruba_central_security")},
+            name="Aruba Central Security",
+            manufacturer="HPE Aruba Networking",
+        )

@@ -26,8 +26,11 @@ from .const import (
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
     CONF_GROUP,
+    CONF_MONITOR_ALERTS,
     CONF_MONITOR_CLIENTS,
     CONF_MONITOR_DEVICES,
+    CONF_MONITOR_RAPIDS,
+    CONF_MONITOR_WLANS,
     CONF_SITE,
     DOMAIN,
 )
@@ -50,6 +53,10 @@ STEP_FEATURES_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_MONITOR_DEVICES, default=True): bool,
         vol.Required(CONF_MONITOR_CLIENTS, default=True): bool,
+        vol.Required(CONF_MONITOR_ALERTS, default=False): bool,
+        vol.Required(CONF_MONITOR_RAPIDS, default=False): bool,
+        vol.Required(CONF_MONITOR_WLANS, default=False): bool,
+        vol.Optional(CONF_GROUP, default=""): TextSelector(),
     }
 )
 
@@ -124,8 +131,12 @@ class ArubaCentralConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_features(self, user_input: dict | None = None):
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not user_input.get(CONF_MONITOR_DEVICES) and not user_input.get(CONF_MONITOR_CLIENTS):
+            no_base = not user_input.get(CONF_MONITOR_DEVICES) and not user_input.get(CONF_MONITOR_CLIENTS)
+            wlans_no_group = user_input.get(CONF_MONITOR_WLANS) and not user_input.get(CONF_GROUP, "").strip()
+            if no_base:
                 errors["base"] = "no_feature_selected"
+            elif wlans_no_group:
+                errors[CONF_GROUP] = "group_required_for_wlans"
             else:
                 self._data.update(user_input)
                 title = f"Aruba Central ({self._data.get(CONF_SITE) or 'All Sites'})"

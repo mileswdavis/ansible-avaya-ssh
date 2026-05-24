@@ -19,17 +19,22 @@
       },
       "features": {
         "title": "Enable Features",
-        "description": "Select which data to monitor.",
+        "description": "Select which data to monitor. WLAN management requires a group name.",
         "data": {
-          "monitor_devices": "Monitor devices (APs & switches)",
-          "monitor_clients": "Monitor connected clients"
+          "monitor_devices": "Monitor devices (APs & switches) — sensors, reboot, firmware updates",
+          "monitor_clients": "Monitor connected clients — presence detection",
+          "monitor_alerts": "Monitor alerts — unacknowledged alert counts by severity",
+          "monitor_rapids": "Monitor RAPIDS — rogue/interfering AP detection (Aruba-specific)",
+          "monitor_wlans": "Manage WLANs — enable/disable SSIDs per group",
+          "group": "Central group name (required for WLAN management)"
         }
       }
     },
     "error": {
       "invalid_auth": "Invalid Client ID or Client Secret.",
       "cannot_connect": "Cannot connect to Aruba Central. Check the base URL.",
-      "no_feature_selected": "At least one feature must be enabled.",
+      "no_feature_selected": "At least one of 'Monitor devices' or 'Monitor clients' must be enabled.",
+      "group_required_for_wlans": "A group name is required when WLAN management is enabled.",
       "unknown": "Unexpected error. Check Home Assistant logs."
     },
     "abort": {
@@ -53,10 +58,24 @@
       "cpu_utilization": { "name": "CPU Utilization" },
       "mem_utilization": { "name": "Memory Utilization" },
       "uplink_bps": { "name": "Uplink Rate" },
-      "num_clients": { "name": "Connected Clients" }
+      "num_clients": { "name": "Connected Clients" },
+      "rapids_rogues": { "name": "Rogue APs" },
+      "rapids_suspected_rogues": { "name": "Suspected Rogue APs" },
+      "rapids_interfering": { "name": "Interfering APs" },
+      "alert_critical": { "name": "Critical Alerts" },
+      "alert_major": { "name": "Major Alerts" },
+      "alert_minor": { "name": "Minor Alerts" },
+      "alert_warning": { "name": "Warning Alerts" }
+    },
+    "binary_sensor": {
+      "has_critical_alert": { "name": "Critical Alert Active" },
+      "has_major_alert": { "name": "Major Alert Active" }
     },
     "button": {
       "reboot": { "name": "Reboot" }
+    },
+    "update": {
+      "firmware_update": { "name": "Firmware" }
     }
   }
 }

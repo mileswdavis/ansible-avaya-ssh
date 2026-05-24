@@ -9,16 +9,26 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import ArubaCentralApiClient
 from .const import (
     CONF_BASE_URL,
+    CONF_CLIENT_FILTER,
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
-    CONF_CLIENT_FILTER,
     CONF_DEVICE_FILTER,
+    CONF_GROUP,
+    CONF_MONITOR_ALERTS,
     CONF_MONITOR_CLIENTS,
     CONF_MONITOR_DEVICES,
+    CONF_MONITOR_RAPIDS,
+    CONF_MONITOR_WLANS,
     CONF_SITE,
-    CONF_GROUP,
 )
-from .coordinator import ArubaCentralClientCoordinator, ArubaCentralDeviceCoordinator
+from .coordinator import (
+    ArubaCentralAlertCoordinator,
+    ArubaCentralClientCoordinator,
+    ArubaCentralDeviceCoordinator,
+    ArubaCentralFirmwareCoordinator,
+    ArubaCentralRapidsCoordinator,
+    ArubaCentralWlanCoordinator,
+)
 
 
 class ArubaCentralCore:
@@ -43,10 +53,17 @@ class ArubaCentralCore:
 
         self.device_coordinator: ArubaCentralDeviceCoordinator | None = None
         self.client_coordinator: ArubaCentralClientCoordinator | None = None
+        self.alert_coordinator: ArubaCentralAlertCoordinator | None = None
+        self.rapids_coordinator: ArubaCentralRapidsCoordinator | None = None
+        self.wlan_coordinator: ArubaCentralWlanCoordinator | None = None
+        self.firmware_coordinator: ArubaCentralFirmwareCoordinator | None = None
 
         if config.get(CONF_MONITOR_DEVICES, True):
             self.device_coordinator = ArubaCentralDeviceCoordinator(
                 hass, self.api_client, site, group, device_filter
+            )
+            self.firmware_coordinator = ArubaCentralFirmwareCoordinator(
+                hass, self.api_client
             )
 
         if config.get(CONF_MONITOR_CLIENTS, True):
@@ -54,8 +71,30 @@ class ArubaCentralCore:
                 hass, self.api_client, site, client_filter
             )
 
+        if config.get(CONF_MONITOR_ALERTS, False):
+            self.alert_coordinator = ArubaCentralAlertCoordinator(
+                hass, self.api_client
+            )
+
+        if config.get(CONF_MONITOR_RAPIDS, False):
+            self.rapids_coordinator = ArubaCentralRapidsCoordinator(
+                hass, self.api_client
+            )
+
+        if config.get(CONF_MONITOR_WLANS, False) and group:
+            self.wlan_coordinator = ArubaCentralWlanCoordinator(
+                hass, self.api_client, group
+            )
+
     async def async_init(self) -> None:
-        if self.device_coordinator:
-            await self.device_coordinator.async_config_entry_first_refresh()
-        if self.client_coordinator:
-            await self.client_coordinator.async_config_entry_first_refresh()
+        coordinators = [
+            self.device_coordinator,
+            self.firmware_coordinator,
+            self.client_coordinator,
+            self.alert_coordinator,
+            self.rapids_coordinator,
+            self.wlan_coordinator,
+        ]
+        for coordinator in coordinators:
+            if coordinator is not None:
+                await coordinator.async_config_entry_first_refresh()
